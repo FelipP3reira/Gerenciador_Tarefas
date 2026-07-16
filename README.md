@@ -1,0 +1,103 @@
+# Gerenciador de Tarefas
+
+Um gerenciador de tarefas que vai além do CRUD: tarefas se organizam em
+subtarefas, **dependem umas das outras** (não dá para concluir B antes de A) e
+**se repetem** (diária, semanal ou com intervalo próprio), gerando a próxima
+ocorrência conforme são concluídas.
+
+## Stack
+
+- **Laravel 13** (PHP 8.3) + **Inertia 3** + **React 19** + **TypeScript**
+- **PostgreSQL**
+- **Pest** para os testes, **Larastan nível 9** e **Pint** no PHP
+- **ESLint** (type-checked) e **Prettier** no front
+- **Breeze** para a autenticação
+
+## Como rodar
+
+Pré-requisitos: PHP 8.3+, Composer, Node 20+ e Docker.
+
+```bash
+cp .env.example .env
+docker compose up -d          # Postgres na 5438 (cria também o banco de teste)
+composer install
+npm install
+php artisan key:generate
+php artisan migrate
+npm run dev                   # em um terminal
+php artisan serve             # em outro; abre em http://localhost:8000
+```
+
+### Verificação de e-mail em desenvolvimento
+
+O `User` implementa `MustVerifyEmail`, então uma conta nova precisa verificar o
+e-mail antes de chegar ao painel. Em desenvolvimento o e-mail não sai de
+verdade: o link cai em `storage/logs/laravel.log`. Procure por `verify-email` no
+fim do arquivo e abra a URL.
+
+## Qualidade
+
+```bash
+php artisan test              # Pest, contra o Postgres
+vendor/bin/pint --test        # formato do PHP
+vendor/bin/phpstan analyse    # análise estática, nível 9
+npm run tipos                 # tsc
+npm run lint                  # ESLint
+npm run formato               # Prettier
+```
+
+## Decisões
+
+**Os testes rodam contra Postgres, não SQLite.** O padrão do Laravel é SQLite em
+memória — mais rápido, e errado para este projeto: concluir uma tarefa com
+dependências vai precisar de `SELECT ... FOR UPDATE`, que o SQLite ignora. O
+teste passaria sem provar nada. O `docker compose up` cria o banco
+`tarefas_teste` junto com o de trabalho.
+
+**Larastan no nível 9, com `checkModelProperties`.** É o nível que pega chamada
+em valor possivelmente nulo e `mixed` circulando solto — os dois erros mais
+comuns em Laravel. O `checkModelProperties` confere se cada campo usado numa
+factory ou query existe mesmo no model, em vez de descobrir no runtime.
+
+**Os testes ficam fora da análise estática.** O Pest liga o `$this` ao `TestCase`
+em tempo de execução (`pest()->extend(...)`), coisa que o analisador não tem como
+saber: eram 27 falsos positivos. Teste se verifica rodando, que é mais forte.
+
+**`Autenticado::de($request)` em vez de `$request->user()`.** O tipo de
+`$request->user()` é nulável e o analisador não sabe que o middleware `auth` já
+garantiu o usuário. O helper resolve isso num lugar só e falha alto se a rota for
+montada sem o middleware — melhor que seguir com um usuário fantasma e gravar
+dado no dono errado.
+
+**Domínio em português, scaffold do Breeze em inglês.** O que eu escrevo
+(`Tarefa`, `Dependencia`, `Recorrencia`) segue o domínio; o que o framework gera
+fica como veio. Traduzir o scaffold só criaria divergência com o upstream.
+
+## Correções feitas no scaffold
+
+O que o Breeze gerou não estava pronto para o nível de qualidade do projeto:
+
+- **`@vitejs/plugin-react@4` não suporta o Vite 8** que ele mesmo pediu — o
+  `npm install` falhava de verdade. Subi para a versão 6 em vez de usar
+  `--force`, que só mascararia o conflito.
+- **React 18 → 19.** A atualização otimista da interface usa `useOptimistic`, que
+  é hook do React 19. O Inertia 3 pede React 19 também.
+- **`@tailwindcss/vite` (v4) era dependência fantasma**: o `vite.config` nem a
+  referenciava, e os arquivos usam Tailwind 3.
+- **`import './bootstrap'` apontava para um arquivo que não existe.** Ele
+  configurava o axios, que nem está instalado — o Inertia traz o próprio cliente.
+- **`window.axios` era declarado em `global.d.ts`** e não existe em runtime.
+- **`User` não implementava `MustVerifyEmail`**, embora o Breeze trouxesse as
+  telas e o middleware `verified` estivesse no painel. O middleware checa a
+  interface antes de exigir a verificação: era proteção que não protegia nada.
+
+## Estado
+
+Em construção, por fatias:
+
+- [x] Bootstrap: Laravel + Inertia + React + TS, Docker, análise estática e testes verdes
+- [ ] Autenticação e isolamento por usuário (policy + escopo global)
+- [ ] Tarefas: prioridade, prazo, tags, projeto e subtarefas
+- [ ] Dependências: grafo, ciclo barrado e conclusão transacional
+- [ ] Recorrência: diária, semanal e com intervalo próprio
+- [ ] Visões (hoje, atrasadas, por projeto), filtros, busca e atualização otimista

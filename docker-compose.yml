@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: tarefas-postgres
+    environment:
+      POSTGRES_USER: tarefas
+      POSTGRES_PASSWORD: tarefas
+      POSTGRES_DB: tarefas
+    ports:
+      - '5438:5432'
+    volumes:
+      - tarefas-postgres:/var/lib/postgresql/data
+      # Roda uma vez, na criação do volume: cria o banco da suíte.
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U tarefas']
+      interval: 5s
+      retries: 5
+
+volumes:
+  tarefas-postgres:

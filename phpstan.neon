@@ -1,0 +1,16 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 9
+    paths:
+        - app
+        - database
+        - routes
+    # Confere se cada chave usada numa factory ou query existe mesmo no model —
+    # é onde o Eloquent costuma esconder erro de digitação até o runtime.
+    checkModelProperties: true
+
+# Os testes ficam de fora: o Pest liga o `$this` ao TestCase em tempo de
+# execução (`pest()->extend(...)`), e o analisador enxerga `TestCall`, gerando
+# 27 falsos positivos. Teste se verifica rodando, que é checagem mais forte.
