@@ -73,6 +73,23 @@ dado no dono errado.
 (`Tarefa`, `Dependencia`, `Recorrencia`) segue o domínio; o que o framework gera
 fica como veio. Traduzir o scaffold só criaria divergência com o upstream.
 
+## Isolamento por usuário
+
+Duas camadas, porque uma sozinha falha em silêncio:
+
+- **Escopo global (`EscopoDoDono`)** prende toda consulta ao usuário logado. O
+  registro dos outros nem é encontrado, então buscar id alheio dá **404, não
+  403** — 403 já confirmaria que o id existe. Sem ninguém logado o escopo
+  **falha fechado** (`1 = 0`): antes não devolver nada do que vazar tudo por
+  falta de contexto. Trabalho interno (fila, console) sai disso de propósito com
+  `withoutGlobalScope(...)`.
+- **Policy** autoriza registro a registro, para o dia em que alguém consultar
+  sem o escopo. Uma trava só é trava enquanto ninguém puder contorná-la por
+  esquecimento.
+
+O `user_id` nunca vem do formulário — sempre de quem está logado. Um teste manda
+`user_id` de outra conta no corpo e confirma que o registro nasce do remetente.
+
 ## Correções feitas no scaffold
 
 O que o Breeze gerou não estava pronto para o nível de qualidade do projeto:
@@ -90,13 +107,20 @@ O que o Breeze gerou não estava pronto para o nível de qualidade do projeto:
 - **`User` não implementava `MustVerifyEmail`**, embora o Breeze trouxesse as
   telas e o middleware `verified` estivesse no painel. O middleware checa a
   interface antes de exigir a verificação: era proteção que não protegia nada.
+- **O `Controller` base do Laravel 11+ vem sem `AuthorizesRequests`**, então
+  `$this->authorize(...)` estourava em vez de autorizar. Só apareceu no teste de
+  caminho feliz — pela HTTP o escopo global barra antes, e a policy nunca era
+  exercida.
+- **A suíte dependia de `npm run build`**: o blade monta a página com `@vite`,
+  que procura o arquivo no manifest. Resolvido com `withoutVite()` no
+  `beforeEach` — o que se testa aqui é o backend, não o bundle.
 
 ## Estado
 
 Em construção, por fatias:
 
 - [x] Bootstrap: Laravel + Inertia + React + TS, Docker, análise estática e testes verdes
-- [ ] Autenticação e isolamento por usuário (policy + escopo global)
+- [x] Isolamento por usuário: escopo global (falha fechada), policy e projetos
 - [ ] Tarefas: prioridade, prazo, tags, projeto e subtarefas
 - [ ] Dependências: grafo, ciclo barrado e conclusão transacional
 - [ ] Recorrência: diária, semanal e com intervalo próprio
