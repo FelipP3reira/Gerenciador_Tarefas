@@ -144,11 +144,11 @@ O que o Breeze gerou não estava pronto para o nível de qualidade do projeto:
 
 ## Estado
 
-Em construção, por fatias:
+Construído em fatias, com um PR por fatia:
 
 - [x] Bootstrap: Laravel + Inertia + React + TS, Docker, análise estática e testes verdes
 - [x] Isolamento por usuário: escopo global (falha fechada), policy e projetos
 - [x] Tarefas: prioridade, prazo, tags, projeto e subtarefas
 - [x] Dependências: grafo, ciclo barrado e conclusão transacional
 - [x] Recorrência: diária, semanal e com intervalo próprio
-- [ ] Visões (hoje, atrasadas, por projeto), filtros, busca e atualização otimista
+- [x] Visões (hoje, atrasadas, por projeto), filtros, busca e atualização otimista
