@@ -90,6 +90,33 @@ Duas camadas, porque uma sozinha falha em silêncio:
 O `user_id` nunca vem do formulário — sempre de quem está logado. Um teste manda
 `user_id` de outra conta no corpo e confirma que o registro nasce do remetente.
 
+## O que diferencia de um CRUD
+
+**Dependência é grafo, não FK.** Se A depende de B e B de A, nenhuma das duas
+conclui nunca — o deadlock fica gravado no banco. Por isso o ciclo é barrado na
+**criação** da dependência, com uma busca em profundidade que parte da tarefa
+alvo e procura voltar à origem. O auto-ciclo (A→A) é barrado por um `CHECK` no
+banco; o ciclo maior (A→B→C→A) pela DFS. Cada camada pega barato o que a outra
+não vê.
+
+**Concluir é transação, não `update`.** A verificação "todas as dependências
+concluídas?" e a gravação acontecem dentro de uma transação com
+`SELECT ... FOR UPDATE` na linha. Sem o lock, duas requisições simultâneas leriam
+"ainda pendente" ao mesmo tempo e concluiriam A e B que dependem uma da outra,
+furando a regra. (É por isso que os testes rodam em Postgres — no SQLite o lock
+é ignorado.)
+
+**Recorrência gera ao concluir, não por cron.** Concluir uma tarefa diária cria
+uma **linha nova** com o prazo deslocado; a ocorrência anterior fica no banco
+como concluída. Ocorrência é registro, não mutação — o histórico do que foi
+feito sobrevive.
+
+**Serviços de domínio ignoram o escopo de dono.** O escopo global é para as
+consultas HTTP. Os serviços (`ServicoDeConclusao`, `ServicoDeDependencias`)
+recebem tarefas já autorizadas pelo controller e rodam também fora de requisição
+(fila, console, teste), onde não há usuário logado e o escopo esconderia tudo.
+Suas queries internas usam `withoutGlobalScopes()` de propósito.
+
 ## Correções feitas no scaffold
 
 O que o Breeze gerou não estava pronto para o nível de qualidade do projeto:
@@ -117,11 +144,11 @@ O que o Breeze gerou não estava pronto para o nível de qualidade do projeto:
 
 ## Estado
 
-Em construção, por fatias:
+Construído em fatias, com um PR por fatia:
 
 - [x] Bootstrap: Laravel + Inertia + React + TS, Docker, análise estática e testes verdes
 - [x] Isolamento por usuário: escopo global (falha fechada), policy e projetos
-- [ ] Tarefas: prioridade, prazo, tags, projeto e subtarefas
-- [ ] Dependências: grafo, ciclo barrado e conclusão transacional
-- [ ] Recorrência: diária, semanal e com intervalo próprio
-- [ ] Visões (hoje, atrasadas, por projeto), filtros, busca e atualização otimista
+- [x] Tarefas: prioridade, prazo, tags, projeto e subtarefas
+- [x] Dependências: grafo, ciclo barrado e conclusão transacional
+- [x] Recorrência: diária, semanal e com intervalo próprio
+- [x] Visões (hoje, atrasadas, por projeto), filtros, busca e atualização otimista
