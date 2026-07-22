@@ -28,6 +28,18 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Projeto::class);
     }
 
+    /** @return HasMany<Tarefa, $this> */
+    public function tarefas(): HasMany
+    {
+        return $this->hasMany(Tarefa::class);
+    }
+
+    /** @return HasMany<Tag, $this> */
+    public function tags(): HasMany
+    {
+        return $this->hasMany(Tag::class);
+    }
+
     /**
      * Get the attributes that should be cast.
      *
